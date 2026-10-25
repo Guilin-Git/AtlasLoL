@@ -55,6 +55,7 @@ MVP; suas medidas são totais brutos, não taxas ou comparações.
 | `match_id` | string, chave parcial | Match-V5 metadata |
 | `puuid` | string, chave parcial | `info.participants[].puuid` |
 | `patch` | string | derivado da partida |
+| `participant_id` | inteiro | participante, de 1 a 10 na partida |
 | `team_id` | inteiro | participante |
 | `win` | booleano | participante |
 | `champion_id` / `champion_name` | inteiro / string | participante |
@@ -69,9 +70,10 @@ MVP; suas medidas são totais brutos, não taxas ou comparações.
 | `time_ccing_others` | inteiro | participante |
 | `summoner1_id` / `summoner2_id` | inteiro | participante |
 
-Chave: `(match_id, puuid)`. Para partidas antigas que eventualmente não tragam
-PUUID, a transformação deve falhar o lote explicitamente em vez de inventar
-uma identidade por nome.
+Chave principal: `(match_id, puuid)`. Chave alternativa única:
+`(match_id, participant_id)`. Para partidas antigas que eventualmente não
+tragam PUUID, a transformação deve falhar o lote explicitamente em vez de
+inventar uma identidade por nome.
 
 ### `timeline_frames`
 
@@ -91,7 +93,8 @@ para métricas temporais posteriores, como CS@10, ouro@10 e mortes antes de
 | `position_x` / `position_y` | inteiro anulável | participantFrame.position |
 
 Chave: `(match_id, participant_id, timestamp_ms)`. A associação
-`participant_id → puuid` vem do detalhe da mesma partida, não de nome de jogo.
+`(match_id, participant_id) → participants` vem do detalhe da mesma partida,
+não de nome de jogo.
 
 ### `cohort_members`
 
@@ -107,6 +110,30 @@ duplicar esse metadado em todas as métricas.
 
 Chave: `(cohort_id, puuid)`.
 
+## Relações lógicas
+
+Parquet é um formato de arquivo, não um banco relacional: ele não aplica
+`FOREIGN KEY`. As relações abaixo são contratos validados pelo job de
+transformação e pelos testes de qualidade.
+
+```text
+matches (match_id)
+  ├── participants (match_id, puuid)
+  │     └── timeline_frames (match_id, participant_id, timestamp_ms)
+  └── [todos os participantes da partida]
+
+cohort_members (cohort_id, puuid)
+  └── participants, por puuid e cohort_id escolhido na consulta Gold
+```
+
+- `participants.match_id` deve existir em `matches.match_id`.
+- `timeline_frames.(match_id, participant_id)` deve existir na chave
+  alternativa de `participants`.
+- `cohort_members` **não** possui FK direta para `matches`: uma semente pode
+  ainda não ter partidas coletadas e uma partida pode conter jogadores que não
+  pertencem à coorte. A ligação é pelo PUUID quando a Gold seleciona um
+  `cohort_id` específico.
+
 ## Regras de transformação
 
 1. O transformador lê o detalhe Match-V5 e a timeline pelo mesmo `match_id`.
@@ -119,6 +146,8 @@ Chave: `(cohort_id, puuid)`.
    Gold. Silver mantém numeradores e duração para permitir mudanças de fórmula.
 5. A escrita é atômica por arquivo e incremental por patch. Antes de escrever,
    o job verifica quais `match_id` já estão presentes naquele dataset.
+6. Antes de publicar um lote, o job valida as relações lógicas acima e falha
+   explicitamente se encontrar participante ou frame órfão.
 
 ## Primeira Gold planejada
 

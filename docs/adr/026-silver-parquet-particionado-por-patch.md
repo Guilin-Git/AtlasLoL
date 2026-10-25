@@ -21,6 +21,10 @@ produto na mesma etapa.
    invocador como chave analítica.
 5. Manter totais e dimensões na Silver; cálculos comparativos e taxas ficam na
    Gold.
+6. Tratar relações entre datasets como contratos validados na transformação:
+   Parquet não oferece `FOREIGN KEY`. `timeline_frames` referencia
+   `(match_id, participant_id)` de `participants`; `cohort_members` se liga a
+   participantes por PUUID, sem dependência direta de uma partida.
 
 ## Consequências
 
