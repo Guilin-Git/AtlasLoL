@@ -52,7 +52,8 @@ descobrir candidatos → coletar partidas → transformar métricas → comparar
 - [ ] Ingerir CSVs do Oracle's Elixir como fonte profissional separada.
 - [ ] Mostrar dados profissionais como contexto de meta, nunca como benchmark
   pessoal automático.
-- [ ] Converter bronze em Parquet e criar camada analítica incremental.
+- [ ] Implementar o modelo Silver em Parquet e sua carga incremental (contrato
+  inicial definido no ADR-026).
 - [ ] Desenvolver recomendações e modelos apenas depois de validar as métricas
   descritivas e a qualidade das amostras.
 
